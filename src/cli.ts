@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import 'dotenv/config';
 import type { EnrichmentJob } from './domain/EnrichmentJob.js';
+import { computeQueueBackfillPatch, mergeEnrichmentJob } from './domain/mergeEnrichmentJob.js';
 import { EnrichmentIngestPinger } from './notify/EnrichmentIngestPinger.js';
 import { parseEnrichmentIngestConfig } from './notify/parseEnrichmentIngestConfig.js';
 import { parseSupabaseConfig } from './persistence/SupabaseConfig.js';
@@ -45,30 +46,21 @@ async function mapPool<T, R>(
 
 async function enrichOne(
   row: EnrichmentQueueRow,
+  queue: SupabaseEnrichmentQueue,
   scraper: PlaywrightJobDetailScraper,
   attacher: GcsPermanentUrlAttacher,
   pinger: EnrichmentIngestPinger
 ): Promise<JobOutcome> {
   let job: EnrichmentJob;
+  let backfillPatch: ReturnType<typeof computeQueueBackfillPatch>;
   try {
     const detail = await scraper.scrapeDetail(row.url);
     if (!detail.descriptionHtml.trim()) {
       console.error(`SKIP ${row.researchId}: no description (${row.url})`);
       return 'skipped';
     }
-    job = {
-      researchId: row.researchId,
-      seekUrl: row.url,
-      companyName: row.companyName,
-      state: row.state,
-      suburbs: row.suburbs,
-      salary: row.salary,
-      posted: row.posted,
-      jobTitle: detail.jobTitle,
-      descriptionHtml: detail.descriptionHtml,
-      contactEmail: detail.contactEmail,
-      permanentUrl: '',
-    };
+    job = mergeEnrichmentJob(row, detail);
+    backfillPatch = computeQueueBackfillPatch(row, detail);
   } catch (err) {
     console.error(
       `FAIL ${row.researchId}: ${err instanceof Error ? err.message : String(err)}`
@@ -82,13 +74,22 @@ async function enrichOne(
     return 'skipped';
   }
 
+  if (Object.keys(backfillPatch).length > 0) {
+    try {
+      await queue.backfillRow(row.researchId, backfillPatch);
+    } catch (err) {
+      console.error(
+        `WARN ${row.researchId}: queue backfill failed (${err instanceof Error ? err.message : String(err)})`
+      );
+    }
+  }
+
   try {
     const result = await pinger.ping([
       {
         researchId: uploaded.researchId,
         seekUrl: uploaded.seekUrl,
         permanentUrl: uploaded.permanentUrl,
-        contactEmail: uploaded.contactEmail,
       },
     ]);
     if (result.missingResearchIds.includes(uploaded.researchId)) {
@@ -119,7 +120,8 @@ async function main() {
     throw new Error('Set ENRICHMENT_INGEST_URL and SCRAPE_COMPLETE_SECRET.');
   }
 
-  const rows = await new SupabaseEnrichmentQueue({ config: supabase }).fetchActiveRows();
+  const queue = new SupabaseEnrichmentQueue({ config: supabase });
+  const rows = await queue.fetchActiveRows();
   if (rows.length === 0) {
     console.log('Nothing to scrape: no active rows in seek_job_enrichment_urls.');
     return;
@@ -135,7 +137,7 @@ async function main() {
 
   try {
     const outcomes = await mapPool(rows, DEFAULT_JOB_DETAIL_CONCURRENCY, (row) =>
-      enrichOne(row, scraper, attacher, pinger)
+      enrichOne(row, queue, scraper, attacher, pinger)
     );
     const count = (kind: JobOutcome) => outcomes.filter((outcome) => outcome === kind).length;
     console.log(

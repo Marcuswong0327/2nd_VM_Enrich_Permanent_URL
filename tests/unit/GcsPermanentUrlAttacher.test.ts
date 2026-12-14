@@ -13,7 +13,6 @@ function job(overrides: Partial<EnrichmentJob> = {}): EnrichmentJob {
     posted: '2026-08-08',
     jobTitle: 'Plant Mechanic',
     descriptionHtml: '',
-    contactEmail: '',
     permanentUrl: '',
     ...overrides,
   };

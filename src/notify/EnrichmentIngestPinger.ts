@@ -4,7 +4,6 @@ export type EnrichmentIngestJob = {
   researchId: string;
   seekUrl: string;
   permanentUrl: string;
-  contactEmail: string;
 };
 
 export type EnrichmentIngestResult = {

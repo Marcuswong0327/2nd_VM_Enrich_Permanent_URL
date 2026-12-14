@@ -5,7 +5,6 @@ const job = {
   researchId: 'jr1',
   seekUrl: 'https://au.seek.com/job/123',
   permanentUrl: 'https://files.example/archive/123',
-  contactEmail: 'hr@company.com',
 };
 
 describe('EnrichmentIngestPinger', () => {

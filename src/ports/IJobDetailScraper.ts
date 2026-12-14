@@ -1,7 +1,11 @@
 export type JobDetailPage = {
-  descriptionHtml: string;
-  contactEmail: string;
   jobTitle: string;
+  companyName: string;
+  state: string;
+  suburbs: string;
+  salary: string;
+  posted: string;
+  descriptionHtml: string;
 };
 
 /** DIP: the enricher depends on this, not Playwright. May be called concurrently. */

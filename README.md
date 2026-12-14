@@ -1,6 +1,6 @@
 # 2nd VM Enrich Permanent URL
 
-One-shot Seek job-page enricher. `npm run scrape` reads active rows from Supabase `seek_job_enrichment_urls`, opens each job page, uploads a description snapshot to GCS, and POSTs the permanent URL and contact email to Linktal.
+One-shot Seek job-page enricher. `npm run scrape` reads active rows from Supabase `seek_job_enrichment_urls`, opens each job page, backfills any missing core fields into Supabase, uploads a description snapshot to GCS, and POSTs the permanent URL to Linktal.
 
 ```bash
 npm install

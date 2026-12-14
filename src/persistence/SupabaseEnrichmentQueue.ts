@@ -1,3 +1,4 @@
+import type { QueueBackfillPatch } from '../domain/mergeEnrichmentJob.js';
 import type { SupabaseConfig } from './SupabaseConfig.js';
 
 export const SEEK_JOB_ENRICHMENT_URLS_TABLE = 'seek_job_enrichment_urls';
@@ -31,7 +32,8 @@ export type SupabaseEnrichmentQueueOptions = {
 };
 
 /**
- * Read-only queue. One GET at the start of `npm run scrape`.
+ * Queue adapter for seek_job_enrichment_urls.
+ * Reads active rows at boot and PATCHes any blank core fields recovered from Seek.
  * Linktal deactivates a row after a successful enrichment-ingest ping.
  */
 export class SupabaseEnrichmentQueue {
@@ -104,5 +106,26 @@ export class SupabaseEnrichmentQueue {
     }
 
     return found;
+  }
+
+  async backfillRow(researchId: string, patch: QueueBackfillPatch): Promise<void> {
+    if (Object.keys(patch).length === 0) return;
+
+    const filter = `research_id=eq.${encodeURIComponent(researchId)}`;
+    const response = await this.fetchImpl(`${this.endpoint}?${filter}`, {
+      method: 'PATCH',
+      headers: this.headers({
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      }),
+      body: JSON.stringify(patch),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(
+        `Supabase enrichment queue backfill failed (${response.status}): ${detail.slice(0, 300)}`
+      );
+    }
   }
 }

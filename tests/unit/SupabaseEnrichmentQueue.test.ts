@@ -5,6 +5,7 @@ type CapturedRequest = {
   url: string;
   method: string;
   headers: Record<string, string>;
+  body: string | null;
 };
 
 function fakeSupabase(responses: Array<{ status?: number; body?: unknown }>) {
@@ -15,9 +16,12 @@ function fakeSupabase(responses: Array<{ status?: number; body?: unknown }>) {
       url: input,
       method: String(init.method ?? 'GET'),
       headers: (init.headers ?? {}) as Record<string, string>,
+      body: init.body != null ? String(init.body) : null,
     });
     const reply = responses[requests.length - 1] ?? { status: 200, body: [] };
-    return new Response(JSON.stringify(reply.body ?? []), { status: reply.status ?? 200 });
+    return new Response(reply.status === 204 ? null : JSON.stringify(reply.body ?? []), {
+      status: reply.status ?? 200,
+    });
   }) as unknown as typeof fetch;
 
   return { requests, fetchImpl };
@@ -119,5 +123,41 @@ describe('SupabaseEnrichmentQueue', () => {
     await expect(queue(fetchImpl).fetchActiveRows()).rejects.toThrow(
       /Supabase enrichment queue read failed \(500\)/
     );
+  });
+
+  it('PATCHes newly backfilled core fields onto seek_job_enrichment_urls by research_id', async () => {
+    const { requests, fetchImpl } = fakeSupabase([{ status: 204 }]);
+
+    await queue(fetchImpl).backfillRow('jr/96107194', {
+      salary: '$85,000 – $90,000 per year',
+      posted: '2026-11-25',
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe('PATCH');
+    expect(requests[0].url).toBe(
+      'https://abcd1234.supabase.co/rest/v1/seek_job_enrichment_urls?research_id=eq.jr%2F96107194'
+    );
+    expect(requests[0].headers['Content-Type']).toBe('application/json');
+    expect(requests[0].headers.Prefer).toBe('return=minimal');
+    expect(requests[0].headers.apikey).toBe('service-key');
+    expect(requests[0].headers.Authorization).toBe('Bearer service-key');
+    expect(JSON.parse(requests[0].body ?? '')).toEqual({
+      salary: '$85,000 – $90,000 per year',
+      posted: '2026-11-25',
+    });
+  });
+
+  it('skips HTTP PATCH when the backfill patch is empty', async () => {
+    const { requests, fetchImpl } = fakeSupabase([]);
+    await queue(fetchImpl).backfillRow('jr1', {});
+    expect(requests).toHaveLength(0);
+  });
+
+  it('throws when the backfill PATCH fails', async () => {
+    const { fetchImpl } = fakeSupabase([{ status: 500, body: { message: 'db down' } }]);
+    await expect(
+      queue(fetchImpl).backfillRow('jr1', { salary: '$90k' })
+    ).rejects.toThrow(/Supabase enrichment queue backfill failed \(500\)/);
   });
 });

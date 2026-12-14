@@ -8,6 +8,5 @@ export type EnrichmentJob = {
   posted: string;
   jobTitle: string;
   descriptionHtml: string;
-  contactEmail: string;
   permanentUrl: string;
 };

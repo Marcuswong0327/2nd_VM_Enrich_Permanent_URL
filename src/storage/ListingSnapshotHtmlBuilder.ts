@@ -17,7 +17,6 @@ export function buildListingSnapshotHtml(job: EnrichmentJob): string {
   const suburbs = escapeHtml(job.suburbs || '');
   const salary = escapeHtml(job.salary || '');
   const posted = escapeHtml(job.posted || '');
-  const contactEmail = escapeHtml(job.contactEmail || '');
   const originalUrl = escapeHtml(job.seekUrl || '');
   const description = job.descriptionHtml?.trim()
     ? job.descriptionHtml
@@ -46,7 +45,6 @@ export function buildListingSnapshotHtml(job: EnrichmentJob): string {
     ${suburbs ? `<li><strong>Suburbs:</strong> ${suburbs}</li>` : ''}
     ${salary ? `<li><strong>Salary:</strong> ${salary}</li>` : ''}
     ${posted ? `<li><strong>Posted:</strong> ${posted}</li>` : ''}
-    ${contactEmail ? `<li><strong>Email:</strong> ${contactEmail}</li>` : ''}
     ${originalUrl ? `<li><strong>Original URL:</strong> <a href="${originalUrl}">${originalUrl}</a></li>` : ''}
   </ul>
   <section class="desc">

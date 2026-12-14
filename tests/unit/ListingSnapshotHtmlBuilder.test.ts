@@ -13,25 +13,23 @@ function job(overrides: Partial<EnrichmentJob> = {}): EnrichmentJob {
     posted: '',
     jobTitle: 'Global Logistics - Operations Agent',
     descriptionHtml: '',
-    contactEmail: '',
     permanentUrl: '',
     ...overrides,
   };
 }
 
 describe('buildListingSnapshotHtml', () => {
-  it('puts the full job description in the GCS snapshot when captured', () => {
+  it('puts the full job description in the GCS snapshot when captured without an Email bullet', () => {
     const html = buildListingSnapshotHtml(
       job({
         descriptionHtml:
           '<p>We take care of our employees, and they take care of our customers!</p><p>Your new role</p>',
-        contactEmail: 'hr@expeditors.example.com',
       })
     );
     expect(html).toContain('We take care of our employees');
     expect(html).toContain('Your new role');
     expect(html).toContain('Expeditors International');
-    expect(html).toContain('hr@expeditors.example.com');
+    expect(html).not.toContain('<strong>Email:</strong>');
     expect(html).not.toContain('No description captured');
   });
 
